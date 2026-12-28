@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Korean Sanctuary — Quiet Desk Break</title>
+<style>
+  :root {
+    --bg1: #0b1117;
+    --bg2: #15212c;
+    --bg3: #0d141a;
+    --accent: #ffb454;
+    --accent-soft: rgba(255, 180, 84, 0.18);
+    --paper: #f3ead8;
+    --muted: rgba(243, 234, 216, 0.62);
+    --line: rgba(243, 234, 216, 0.14);
+    --panel: rgba(11, 17, 23, 0.62);
+  }
+  body[data-room="sansa"] {
+    --bg1: #161822;
+    --bg2: #2b2938;
+    --bg3: #1b1820;
+    --accent: #ffd29d;
+    --accent-soft: rgba(255, 210, 157, 0.18);
+  }
+  body[data-room="bus"] {
+    --bg1: #080b12;
+    --bg2: #111829;
+    --bg3: #06090f;
+    --accent: #7cc4ff;
+    --accent-soft: rgba(124, 196, 255, 0.18);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    height: 100%;
+    overflow: hidden;
+    background: linear-gradient(180deg, var(--bg1) 0%, var(--bg2) 55%, var(--bg3) 100%);
+    color: var(--paper);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif;
+    transition: background 0.9s ease;
+  }
+
+  canvas#fxCanvas {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 2;
+  }
+
+  .scenery {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 1;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+  }
+  .scenery svg {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  #lanternLayer {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+    z-index: 3;
+  }
+  .lantern-node {
+    position: absolute;
+    bottom: -90px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    animation: floatUp linear forwards;
+    opacity: 0;
+  }
+  .lantern-body {
+    width: 24px;
+    height: 30px;
+    border-radius: 6px 6px 9px 9px;
+    background: radial-gradient(circle at 50% 42%, #fff0c8 0%, var(--accent) 62%, #b5651d 100%);
+    box-shadow: 0 0 22px 6px var(--accent-soft), 0 0 46px 12px rgba(255, 160, 60, 0.14);
+    border: 1px solid rgba(255, 244, 214, 0.55);
+  }
+  .lantern-note {
+    max-width: 175px;
+    font-size: 11px;
+    line-height: 1.25;
+    text-align: center;
+    color: rgba(255, 245, 224, 0.88);
+    background: rgba(10, 14, 20, 0.58);
+    padding: 3px 8px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 220, 160, 0.24);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  @keyframes floatUp {
+    0%   { transform: translateY(0) translateX(0); opacity: 0; }
+    10%  { opacity: 0.94; }
+    50%  { transform: translateY(-48vh) translateX(14px); opacity: 0.92; }
+    88%  { opacity: 0.72; }
+    100% { transform: translateY(-108vh) translateX(-10px); opacity: 0; }
+  }
+
+  .shell {
+    position: relative;
+    z-index: 5;
+    height: 100%;
+    max-width: 680px;
+    margin: 0 auto;
+    padding: 18px 18px calc(18px + env(safe-area-inset-bottom));
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .brand {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .brand h1 {
+    font-family: Georgia, "Times New Roman", serif;
+    font-weight: 500;
+    font-size: 22px;
+    letter-spacing: 0.02em;
+  }
+  .brand .sub {
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 0.04em;
+  }
+
+  .rooms {
+    display: flex;
+    gap: 6px;
+    background: var(--panel);
+    padding: 4px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    backdrop-filter: blur(12px);
+  }
+  .room-btn {
+    appearance: none;
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 600;
+    padding: 7px 12px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    white-space: nowrap;
+  }
+  .room-btn.active {
+    background: var(--accent-soft);
+    color: var(--paper);
+    box-shadow: inset 0 0 0 1px var(--accent);
+  }
+
+  .center-card {
+    margin: auto 0;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 24px;
+    padding: 24px 22px;
+    backdrop-filter: blur(14px);
+    text-align: center;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+  }
+  .room-quote {
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 15px;
+    color: var(--muted);
+    margin-bottom: 14px;
+    min-height: 20px;
+  }
+  .timer-display {
+    font-size: 54px;
+    font-weight: 300;
+    letter-spacing: 0.04em;
+    font-variant-numeric: tabular-nums;
+    margin-bottom: 14px;
+  }
+  .timer-row {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 18px;
+  }
+  .pill {
+    appearance: none;
+    border: 1px solid var(--line);
+    background: rgba(255, 255, 255, 0.04);
+    color: var(--muted);
+    font-size: 12.5px;
+    font-weight: 600;
+    padding: 8px 14px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: all 0.18s ease;
+  }
+  .pill.active {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    color: var(--paper);
+  }
+  .pill.primary {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: #121212;
+    padding: 8px 20px;
+  }
+
+  .sound-row {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+  }
+
+  .bottom-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .wish-bar {
+    display: flex;
+    gap: 8px;
+    background: var(--panel);
+    padding: 7px 7px 7px 14px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    backdrop-filter: blur(12px);
+  }
+  .wish-bar input {
+    flex: 1;
+    min-width: 0;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: var(--paper);
+    font-size: 13px;
+  }
+  .wish-bar input::placeholder { color: rgba(243, 234, 216, 0.45); }
+  .wish-btn {
+    appearance: none;
+    border: none;
+    background: var(--accent);
+    color: #141210;
+    font-size: 12.5px;
+    font-weight: 700;
+    padding: 9px 15px;
+    border-radius: 999px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    font-size: 11px;
+    color: var(--muted);
+    padding: 0 4px;
+  }
+  .footer a {
+    color: var(--accent);
+    text-decoration: none;
+    font-weight: 600;
+  }
+  .footer a:hover { text-decoration: underline; }
+</style>
+</head>
+<body data-room="hanok">
+
+<div class="scenery" id="sceneryLayer" aria-hidden="true"></div>
+<canvas id="fxCanvas"></canvas>
+<div id="lanternLayer" aria-hidden="true"></div>
+
+<div class="shell">
+  <header class="topbar">
+    <div class="brand">
+      <h1 id="roomTitle">Hanok Rain</h1>
+      <span class="sub" id="roomSub">Quiet Desk Break · Local Preview · v2</span>
+    </div>
+    <nav class="rooms" aria-label="Sanctuary Rooms">
+      <button class="room-btn active" data-room="hanok" type="button">🌧 Hanok</button>
+      <button class="room-btn" data-room="sansa" type="button">🔔 Sansa</button>
+      <button class="room-btn" data-room="bus" type="button">🚌 Night Bus</button>
+    </nav>
+  </header>
+
+  <main class="center-card">
+    <p class="room-quote" id="roomQuote">No chat. No feed. Just rain on wooden eaves.</p>
+    <div class="timer-display" id="timerDisplay">05:00</div>
+    <div class="timer-row">
+      <button class="pill active" data-min="5" type="button">5 min</button>
+      <button class="pill" data-min="15" type="button">15 min</button>
+      <button class="pill" data-min="25" type="button">25 min</button>
+      <button class="pill primary" id="timerToggle" type="button">Start Break</button>
+      <button class="pill" id="timerReset" type="button">Reset</button>
+    </div>
+    <div class="sound-row">
+      <button class="pill" id="soundToggle" type="button">Audio: Off (Tap to Listen)</button>
+      <button class="pill" id="chimeBtn" type="button">Ring Chime</button>
+    </div>
+  </main>
+
+  <div class="bottom-stack">
+    <form class="wish-bar" id="wishForm">
+      <input id="wishInput" type="text" maxlength="48" placeholder="Write a quiet wish & release a lantern (saved locally)..." autocomplete="off">
+      <button class="wish-btn" type="submit">Release</button>
+    </form>
+    <footer class="footer">
+      <span>100% live synthesized audio · No accounts needed</span>
+      <a href="https://www.etsy.com/shop/SoloDeskLab" target="_blank" rel="noopener noreferrer">Korea Travel Cards · SoloDeskLab →</a>
+    </footer>
+  </div>
+</div>
+
+<script>
+(() => {
+  const ROOMS = {
+    hanok: {
+      title: 'Hanok Rain',
+      sub: 'Quiet Desk Break · Local Preview · v2',
+      quote: 'No chat. No feed. Just rain on wooden eaves.',
+      rainCount: 95,
+      rainAngle: 0.14,
+      rainColor: 'rgba(210, 226, 240, 0.28)',
+      svg: `<svg viewBox="0 0 1200 720" preserveAspectRatio="xMidYMax slice">
+        <defs>
+          <radialGradient id="hg" cx="50%" cy="62%" r="38%">
+            <stop offset="0%" stop-color="rgba(255,180,84,0.22)"/>
+            <stop offset="100%" stop-color="rgba(255,180,84,0)"/>
+          </radialGradient>
+        </defs>
+        <rect width="1200" height="720" fill="url(#hg)"/>
+        <path d="M0 540 Q300 470 600 520 T1200 500 L1200 720 L0 720 Z" fill="#0d141c" opacity="0.8"/>
+        <path d="M160 320 Q600 220 1040 320 L1080 355 Q600 270 120 355 Z" fill="#121820"/>
+        <rect x="260" y="340" width="680" height="290" fill="#1a1614"/>
+        <rect x="440" y="380" width="320" height="190" fill="#f3c987" opacity="0.16" rx="4"/>
+        <line x1="600" y1="380" x2="600" y2="570" stroke="#1a1614" stroke-width="6"/>
+        <line x1="440" y1="475" x2="760" y2="475" stroke="#1a1614" stroke-width="6"/>
+        <rect x="0" y="610" width="1200" height="110" fill="#090d12"/>
+      </svg>`
+    },
+    sansa: {
+      title: 'Dawn Sansa',
+      sub: 'Mountain Temple · Local Preview · v2',
+      quote: 'First light over pine ridges. Breathe out slowly.',
+      rainCount: 28,
+      rainAngle: 0.04,
+      rainColor: 'rgba(255, 224, 186, 0.20)',
+      svg: `<svg viewBox="0 0 1200 720" preserveAspectRatio="xMidYMax slice">
+        <defs>
+          <radialGradient id="sg" cx="50%" cy="34%" r="36%">
+            <stop offset="0%" stop-color="rgba(255,214,158,0.28)"/>
+            <stop offset="100%" stop-color="rgba(255,214,158,0)"/>
+          </radialGradient>
+        </defs>
+        <rect width="1200" height="720" fill="url(#sg)"/>
+        <path d="M0 440 Q280 310 560 410 T1200 370 L1200 720 L0 720 Z" fill="#1f1e2b" opacity="0.7"/>
+        <path d="M0 530 Q360 430 740 520 T1200 470 L1200 720 L0 720 Z" fill="#14131c"/>
+        <path d="M470 430 L600 370 L730 430 L700 450 L500 450 Z" fill="#100f16"/>
+        <rect x="520" y="450" width="160" height="120" fill="#13121a"/>
+        <circle cx="600" cy="510" r="14" fill="#ffd29d" opacity="0.35"/>
+      </svg>`
+    },
+    bus: {
+      title: 'Night Bus',
+      sub: 'Express Highway · Local Preview · v2',
+      quote: 'Sodium streetlights passing by. Nowhere to rush.',
+      rainCount: 70,
+      rainAngle: 0.42,
+      rainColor: 'rgba(140, 204, 255, 0.22)',
+      svg: `<svg viewBox="0 0 1200 720" preserveAspectRatio="xMidYMax slice">
+        <rect x="0" y="510" width="1200" height="210" fill="#070a10"/>
+        <circle cx="200" cy="470" r="24" fill="rgba(255,202,120,0.22)"/>
+        <circle cx="520" cy="485" r="18" fill="rgba(124,196,255,0.20)"/>
+        <circle cx="880" cy="460" r="28" fill="rgba(255,140,120,0.18)"/>
+        <circle cx="1060" cy="480" r="16" fill="rgba(255,220,160,0.20)"/>
+        <rect x="0" y="600" width="1200" height="120" fill="#05070c"/>
+        <rect x="0" y="0" width="1200" height="720" fill="none" stroke="rgba(124,196,255,0.08)" stroke-width="40"/>
+      </svg>`
+    }
+  };
+
+  const SEED_WISHES = [
+    'Finish today gently.',
+    'May tomorrow feel lighter.',
+    'One quiet step at a time.',
+    'Warm tea, steady breath.'
+  ];
+  const WISH_KEY = 'korean_sanctuary_wishes_v2';
+
+  let currentRoom = 'hanok';
+  let durationSec = 300;
+  let remainingSec = 300;
+  let timerId = null;
+
+  const roomTitle = document.getElementById('roomTitle');
+  const roomSub = document.getElementById('roomSub');
+  const roomQuote = document.getElementById('roomQuote');
+  const sceneryLayer = document.getElementById('sceneryLayer');
+  const timerDisplay = document.getElementById('timerDisplay');
+  const timerToggle = document.getElementById('timerToggle');
+  const timerReset = document.getElementById('timerReset');
+  const soundToggle = document.getElementById('soundToggle');
+  const chimeBtn = document.getElementById('chimeBtn');
+  const lanternLayer = document.getElementById('lanternLayer');
+  const wishForm = document.getElementById('wishForm');
+  const wishInput = document.getElementById('wishInput');
+
+  function setRoom(room) {
+    if (!ROOMS[room]) return;
+    currentRoom = room;
+    document.body.dataset.room = room;
+    const cfg = ROOMS[room];
+    roomTitle.textContent = cfg.title;
+    roomSub.textContent = cfg.sub;
+    roomQuote.textContent = cfg.quote;
+    sceneryLayer.innerHTML = cfg.svg;
+    document.querySelectorAll('.room-btn').forEach(b => b.classList.toggle('active', b.dataset.room === room));
+    initParticles();
+    if (audioOn) updateAmbientSound();
+  }
+
+  // === Canvas Rain / Mist / Streaks ===
+  const canvas = document.getElementById('fxCanvas');
+  const ctx = canvas.getContext('2d');
+  let particles = [];
+  function resizeCanvas() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+  }
+  window.addEventListener('resize', resizeCanvas);
+  resizeCanvas();
+
+  function initParticles() {
+    const cfg = ROOMS[currentRoom];
+    particles = Array.from({ length: cfg.rainCount }, () => ({
+      x: Math.random() * window.innerWidth,
+      y: Math.random() * window.innerHeight,
+      len: currentRoom === 'sansa' ? 3 + Math.random() * 5 : 14 + Math.random() * 20,
+      spd: currentRoom === 'sansa' ? 0.5 + Math.random() * 0.9 : (currentRoom === 'bus' ? 9 + Math.random() * 8 : 6 + Math.random() * 6)
+    }));
+  }
+
+  function animateFx() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    const cfg = ROOMS[currentRoom];
+    ctx.strokeStyle = cfg.rainColor;
+    ctx.fillStyle = cfg.rainColor;
+    ctx.lineWidth = currentRoom === 'bus' ? 1.5 : 1.1;
+    for (const p of particles) {
+      if (currentRoom === 'sansa') {
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.len * 0.45, 0, Math.PI * 2);
+        ctx.fill();
+        p.y -= p.spd * 0.5;
+        p.x += Math.sin(p.y * 0.01) * 0.3;
+        if (p.y < -10) { p.y = canvas.height + 10; p.x = Math.random() * canvas.width; }
+      } else {
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y);
+        ctx.lineTo(p.x + p.len * cfg.rainAngle, p.y + p.len);
+        ctx.stroke();
+        p.x += p.spd * cfg.rainAngle;
+        p.y += p.spd;
+        if (p.y > canvas.height + 20 || p.x > canvas.width + 20) {
+          p.y = -20;
+          p.x = Math.random() * (canvas.width + 120) - 60;
+        }
+      }
+    }
+    requestAnimationFrame(animateFx);
+  }
+  initParticles();
+  animateFx();
+
+  // === Synthesized Ambient Audio (100% original, zero copyrighted files) ===
+  let actx = null;
+  let audioOn = false;
+  let masterGain = null;
+  let noiseFilter = null;
+  let humOsc = null;
+  let humGain = null;
+
+  function ensureAudio() {
+    if (actx) return;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    actx = new AC();
+    masterGain = actx.createGain();
+    masterGain.gain.value = 0.0;
+    masterGain.connect(actx.destination);
+
+    const bufSize = actx.sampleRate * 3;
+    const buf = actx.createBuffer(1, bufSize, actx.sampleRate);
+    const data = buf.getChannelData(0);
+    let last = 0;
+    for (let i = 0; i < bufSize; i++) {
+      const white = Math.random() * 2 - 1;
+      last = (last + 0.025 * white) / 1.025;
+      data[i] = last * 3.0;
+    }
+    const noiseSrc = actx.createBufferSource();
+    noiseSrc.buffer = buf;
+    noiseSrc.loop = true;
+
+    noiseFilter = actx.createBiquadFilter();
+    noiseFilter.type = 'lowpass';
+    noiseFilter.frequency.value = 900;
+
+    noiseSrc.connect(noiseFilter);
+    noiseFilter.connect(masterGain);
+    noiseSrc.start();
+
+    humOsc = actx.createOscillator();
+    humOsc.type = 'sine';
+    humOsc.frequency.value = 72;
+    humGain = actx.createGain();
+    humGain.gain.value = 0.0;
+    humOsc.connect(humGain);
+    humGain.connect(masterGain);
+    humOsc.start();
+  }
+
+  function updateAmbientSound() {
+    if (!actx || !noiseFilter || !humGain) return;
+    const now = actx.currentTime;
+    if (currentRoom === 'hanok') {
+      noiseFilter.type = 'lowpass';
+      noiseFilter.frequency.setTargetAtTime(1050, now, 0.3);
+      humGain.gain.setTargetAtTime(0.0, now, 0.3);
+    } else if (currentRoom === 'sansa') {
+      noiseFilter.type = 'bandpass';
+      noiseFilter.frequency.setTargetAtTime(520, now, 0.4);
+      humGain.gain.setTargetAtTime(0.04, now, 0.4);
+      humOsc.frequency.setTargetAtTime(110, now, 0.4);
+    } else {
+      noiseFilter.type = 'lowpass';
+      noiseFilter.frequency.setTargetAtTime(340, now, 0.3);
+      humGain.gain.setTargetAtTime(0.14, now, 0.3);
+      humOsc.frequency.setTargetAtTime(64, now, 0.3);
+    }
+  }
+
+  function ringChime() {
+    ensureAudio();
+    if (!actx) return;
+    if (actx.state === 'suspended') actx.resume();
+    const now = actx.currentTime;
+    [528, 792, 1056].forEach((freq, idx) => {
+      const osc = actx.createOscillator();
+      const g = actx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, now);
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.exponentialRampToValueAtTime(idx === 0 ? 0.14 : 0.045, now + 0.04);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 3.2 - idx * 0.4);
+      osc.connect(g);
+      g.connect(actx.destination);
+      osc.start(now);
+      osc.stop(now + 3.4);
+    });
+  }
+
+  soundToggle.addEventListener('click', () => {
+    ensureAudio();
+    if (!actx) return;
+    if (actx.state === 'suspended') actx.resume();
+    audioOn = !audioOn;
+    updateAmbientSound();
+    masterGain.gain.setTargetAtTime(audioOn ? 0.28 : 0.0, actx.currentTime, 0.25);
+    soundToggle.classList.toggle('active', audioOn);
+    soundToggle.textContent = audioOn ? 'Audio: On' : 'Audio: Off (Tap to Listen)';
+    if (audioOn && currentRoom === 'sansa') ringChime();
+  });
+  chimeBtn.addEventListener('click', ringChime);
+
+  // === Timer ===
+  function renderTimer() {
+    const m = String(Math.floor(remainingSec / 60)).padStart(2, '0');
+    const s = String(remainingSec % 60).padStart(2, '0');
+    timerDisplay.textContent = `${m}:${s}`;
+  }
+  function stopTimer() {
+    if (timerId) { clearInterval(timerId); timerId = null; }
+    timerToggle.textContent = 'Start Break';
+  }
+  document.querySelectorAll('[data-min]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      stopTimer();
+      durationSec = Number(btn.dataset.min) * 60;
+      remainingSec = durationSec;
+      document.querySelectorAll('[data-min]').forEach(b => b.classList.toggle('active', b === btn));
+      renderTimer();
+    });
+  });
+  timerToggle.addEventListener('click', () => {
+    if (timerId) { stopTimer(); return; }
+    timerToggle.textContent = 'Pause';
+    timerId = setInterval(() => {
+      if (remainingSec > 0) {
+        remainingSec -= 1;
+        renderTimer();
+      } else {
+        stopTimer();
+        ringChime();
+      }
+    }, 1000);
+  });
+  timerReset.addEventListener('click', () => {
+    stopTimer();
+    remainingSec = durationSec;
+    renderTimer();
+  });
+
+  // === Local Floating Wish Lanterns ===
+  function loadWishes() {
+    try {
+      const raw = localStorage.getItem(WISH_KEY);
+      if (raw) {
+        const arr = JSON.parse(raw);
+        if (Array.isArray(arr) && arr.length) return arr;
+      }
+    } catch {}
+    return [...SEED_WISHES];
+  }
+  function saveWish(text) {
+    const arr = loadWishes();
+    arr.push(text);
+    const trimmed = arr.slice(-20);
+    try { localStorage.setItem(WISH_KEY, JSON.stringify(trimmed)); } catch {}
+  }
+  function spawnLantern(text) {
+    const el = document.createElement('div');
+    el.className = 'lantern-node';
+    el.style.left = `${8 + Math.random() * 82}%`;
+    const dur = 16 + Math.random() * 10;
+    el.style.animationDuration = `${dur}s`;
+    const body = document.createElement('div');
+    body.className = 'lantern-body';
+    const note = document.createElement('div');
+    note.className = 'lantern-note';
+    note.textContent = text;
+    el.appendChild(body);
+    el.appendChild(note);
+    lanternLayer.appendChild(el);
+    setTimeout(() => el.remove(), dur * 1000 + 200);
+  }
+  wishForm.addEventListener('submit', e => {
+    e.preventDefault();
+    const txt = wishInput.value.trim();
+    if (!txt) return;
+    saveWish(txt);
+    spawnLantern(txt);
+    wishInput.value = '';
+    ringChime();
+  });
+
+  document.querySelectorAll('.room-btn').forEach(btn => {
+    btn.addEventListener('click', () => setRoom(btn.dataset.room));
+  });
+
+  setRoom('hanok');
+  renderTimer();
+  const initialWishes = loadWishes();
+  setTimeout(() => spawnLantern(initialWishes[0]), 600);
+  setInterval(() => {
+    const list = loadWishes();
+    spawnLantern(list[Math.floor(Math.random() * list.length)]);
+  }, 6200);
+})();
+</script>
+</body>
+</html>
